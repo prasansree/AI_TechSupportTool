@@ -15,6 +15,7 @@ requires pgvector. The image stays on PostgreSQL 17 and preserves the existing
 data mount. Run from the repository root:
 
 ```powershell
+$env:POSTGRES_PASSWORD = "<your existing database password>"
 docker compose up -d postgres-api
 dotnet tool restore
 dotnet user-secrets set "Postgres:Password" "<password from your Compose configuration>" --project .\Backend\TechSupportApi
@@ -26,8 +27,44 @@ dotnet run --project .\Backend\TechSupportApi
 The API connects to `localhost:5555`, database `warehousesystem`, user `admin`.
 Passwords are not stored in API configuration. Outside development, supply
 `Postgres__Password` and optionally `ConnectionStrings__WarehouseDatabase`.
-If the API is later containerized on the same Compose network, use host
-`postgres-api` and port `5432` instead.
+The containerized API uses host `postgres-api` and port `5432` on the Compose
+network instead.
+
+## Run the API with Docker Compose
+
+From the repository root:
+
+```powershell
+$env:POSTGRES_PASSWORD = "<your existing database password>"
+docker compose up -d --build
+```
+
+- Swagger: `http://localhost:8080/swagger`
+- Shuttles: `http://localhost:8080/api/shuttles`
+- PostgreSQL for host tools: `localhost:5555`
+
+The API image uses a multi-stage .NET 9 build and runs as a non-root user.
+Compose waits for PostgreSQL's health check before starting the API.
+This is a local-development configuration: the API runs in Development and
+its HTTP port is bound only to localhost. Production requires HTTPS termination
+and a production environment; do not expose this development setup publicly.
+
+Supply `POSTGRES_PASSWORD` in your shell or an untracked root `.env` file
+(`POSTGRES_PASSWORD=<your existing database password>`). The same value is
+passed to both services. Changing this setting does not change the password
+inside an already-initialized PostgreSQL data directory.
+
+The existing database data mount is preserved. For a fresh database, apply the
+EF migration using the local setup commands above before calling the shuttle
+endpoints. Starting the containers does not automatically apply migrations.
+
+```powershell
+docker compose logs --tail 50 web-api
+docker compose down
+```
+
+`docker compose down` stops the services without deleting the bind-mounted
+database data.
 
 The initial migration creates the `wcs` schema, the `public.vector` extension,
 tables, constraints, indexes, sample locations/shuttles/load types, and the view.
