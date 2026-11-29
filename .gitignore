@@ -1,0 +1,38 @@
+# .NET build and test output
+**/[Bb]in/
+**/[Oo]bj/
+*.obj
+**/TestResults/
+**/artifacts/
+**/test-artifacts/
+*.trx
+*.coverage
+*.coveragexml
+
+# Local PostgreSQL data
+/.docker-data/
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Frontend dependencies and build output
+node_modules/
+/Frontend/dist/
+/Frontend/build/
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Editor and operating-system files
+.vs/
+*.user
+*.suo
+Thumbs.db
+.DS_Store

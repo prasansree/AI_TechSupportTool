@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:5033
+@shuttleId = 3
+
+### List shuttles
+GET {{baseUrl}}/api/shuttles
+
+### Shuttle details
+GET {{baseUrl}}/api/shuttles/{{shuttleId}}
+
+### Latest alarms
+GET {{baseUrl}}/api/shuttles/alarms
+
+### Create (use the returned ID in shuttleId)
+POST {{baseUrl}}/api/shuttles
+Content-Type: application/json
+
+{
+  "shuttleCode": "SHUTTLE-009",
+  "firmwareVersion": "v1.2.4",
+  "batteryHealth": 95,
+  "lastMaintenanceDate": "2026-11-28",
+  "totalOperationalHours": 0,
+  "activeFlag": true
+}
+
+### Full update
+PUT {{baseUrl}}/api/shuttles/{{shuttleId}}
+Content-Type: application/json
+
+{
+  "shuttleCode": "SHUTTLE-009",
+  "firmwareVersion": "v1.2.5",
+  "batteryHealth": 96,
+  "lastMaintenanceDate": "2026-11-28",
+  "totalOperationalHours": 5,
+  "activeFlag": false
+}
+
+### Delete (409 if history exists)
+DELETE {{baseUrl}}/api/shuttles/{{shuttleId}}
+
+### Missing shuttle (404)
+GET {{baseUrl}}/api/shuttles/9223372036854775807
+
+### Invalid battery health (400)
+POST {{baseUrl}}/api/shuttles
+Content-Type: application/json
+
+{
+  "shuttleCode": "INVALID",
+  "batteryHealth": 101
+}
