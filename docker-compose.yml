@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  postgres-api:
+    image: pgvector/pgvector:pg17
+    container_name: warehousesystem
+    ports:
+      - '5555:5432'
+    environment:
+      POSTGRES_DB: 'warehousesystem'
+      POSTGRES_USER: 'admin'
+      POSTGRES_PASSWORD: 'admin'
+    volumes:
+      - ./.docker-data/.pg-data:/var/lib/postgresql/data
