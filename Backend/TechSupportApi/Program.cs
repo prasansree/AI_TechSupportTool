@@ -54,3 +54,6 @@ app.UseHttpsRedirection();
 
 app.Run();
 
+// Lets the integration tests host the API with WebApplicationFactory.
+public partial class Program;
+
