@@ -145,6 +145,26 @@ different embedding models are not comparable, so re-add the documents after
 switching provider or model. The vector index is HNSW (migration
 `UseHnswVectorIndex`); apply migrations with `dotnet ef database update`.
 
+## Integration tests
+
+Both live in [IntegrationTests/](IntegrationTests) and cover only the shuttle features.
+
+```powershell
+# Backend: real API + real EF migrations on a throwaway pgvector/PostgreSQL 17 container (needs Docker)
+dotnet test .\IntegrationTests\Backend
+
+# Frontend: Vitest + React Testing Library + MSW (fake API), runs the real app components (needs Node 20.19+)
+cd .\IntegrationTests\Frontend
+npm install
+npm test
+```
+
+The backend tests cover the shuttle create/read/update/delete lifecycle (including
+the 409 duplicate code and 400 validation paths) and the alarms query. The frontend
+tests cover the Shuttles table, the ID/code search and the API-failure message.
+The frontend tests import the app from `Frontend/src` and use their own
+`node_modules`, so they do not need `Frontend` dependencies installed.
+
 ## Validation
 
 ```powershell
