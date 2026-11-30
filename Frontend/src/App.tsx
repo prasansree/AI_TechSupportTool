@@ -2,11 +2,13 @@ import { NavLink, Navigate, Route, Routes } from 'react-router'
 import ShuttlesPage from './Pages/shuttle'
 import AlarmsPage from './Pages/alarms'
 import TelemetryPage from './Pages/telemetry'
+import ChatPage from './Pages/chat'
 
 const tabs = [
   { to: '/shuttles', label: 'Shuttles' },
   { to: '/alarms', label: 'Alarms' },
   { to: '/telemetry', label: 'Telemetry' },
+  { to: '/chat', label: 'Assistant' },
 ]
 
 function App() {
@@ -29,6 +31,7 @@ function App() {
         <Route path="/shuttles" element={<ShuttlesPage />} />
         <Route path="/alarms" element={<AlarmsPage />} />
         <Route path="/telemetry" element={<TelemetryPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="*" element={<p className="message">Page not found.</p>} />
       </Routes>
     </>

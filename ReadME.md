@@ -115,6 +115,36 @@ The requested controller is registered alongside the existing weatherforecast
 demo to preserve that endpoint. Existing SQL-compatible response DTOs retain
 their timezone-free `DateTime` fields.
 
+## AI assistant (Semantic Kernel + pgvector)
+
+The Assistant page (`/chat`) calls `POST /api/chat`. Each question is answered from
+live shuttle status, telemetry, alarms and unresolved events (mention a code such
+as `SHUTTLE-001` for detail) plus the closest knowledge base chunks found with
+pgvector cosine search.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | `/api/chat` | `{ "message": "...", "history": [{ "role": "user", "content": "..." }] }` |
+| GET | `/api/knowledge` | List knowledge documents |
+| POST | `/api/knowledge` | Add a document (`documentName`, `content`); it is chunked, embedded and stored |
+| DELETE | `/api/knowledge/{id}` | Delete a document and its chunks |
+
+`docker compose up -d --build` also starts a free local **Ollama** server and a
+one-shot `ollama-init` job that pulls `llama3.2:3b` (chat) and `nomic-embed-text`
+(embeddings), about 2.3 GB on the first run, stored in `.docker-data/ollama`.
+Chat returns 503 until the pull finishes (`docker compose logs -f ollama-init`).
+Ollama is reached through its OpenAI-compatible `/v1` endpoint.
+
+Provider settings live under `Ai` in `appsettings.json`. To move to Azure OpenAI set
+`Ai__Provider=AzureOpenAI` and `Ai__AzureOpenAI__Endpoint`, `__ApiKey`,
+`__ChatDeployment`, `__EmbeddingDeployment` (keep the key in user secrets or the
+environment). `document_chunks.embedding` is `vector(1536)`: smaller embeddings
+(768-dimension `nomic-embed-text`) are zero-padded, which keeps cosine distance
+unchanged, and Azure `text-embedding-3-small` is requested at 1536. Vectors from
+different embedding models are not comparable, so re-add the documents after
+switching provider or model. The vector index is HNSW (migration
+`UseHnswVectorIndex`); apply migrations with `dotnet ef database update`.
+
 ## Validation
 
 ```powershell

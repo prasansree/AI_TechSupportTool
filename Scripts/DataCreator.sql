@@ -275,11 +275,10 @@ ON shuttle_events(error_code);
 
 CREATE INDEX idx_document_embedding
 ON document_chunks
-USING ivfflat
+USING hnsw
 (
     embedding vector_cosine_ops
-)
-WITH (lists = 100);
+);
 
 -- ============================================
 -- SAMPLE MASTER DATA

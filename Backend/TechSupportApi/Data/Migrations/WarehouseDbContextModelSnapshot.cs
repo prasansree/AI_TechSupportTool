@@ -121,10 +121,9 @@ namespace TechSupportApi.Data.Migrations
                     b.HasIndex("DocumentId");
 
                     b.HasIndex("Embedding")
-                        .HasDatabaseName("idx_document_embedding")
-                        .HasAnnotation("Npgsql:StorageParameter:lists", 100);
+                        .HasDatabaseName("idx_document_embedding");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "ivfflat");
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "hnsw");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Embedding"), new[] { "vector_cosine_ops" });
 
                     b.ToTable("document_chunks", "wcs");
