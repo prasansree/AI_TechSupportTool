@@ -16,6 +16,91 @@ services:
       timeout: 5s
       retries: 12
 
+  # One-shot job that creates the Kafka staging table and the trigger that feeds shuttle_telemetry.
+  db-init-kafka:
+    image: pgvector/pgvector:pg17
+    depends_on:
+      postgres-api:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: 'admin'
+    volumes:
+      - ./Scripts/KafkaSink.sql:/KafkaSink.sql:ro
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres-api", "-U", "admin", "-d", "warehousesystem", "-f", "/KafkaSink.sql"]
+    restart: 'no'
+
+  # Single-node Kafka (KRaft). Containers use kafka:29092; the host (LiteSim_Equip.py) uses localhost:9092.
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: kafka
+    ports:
+      - '127.0.0.1:9092:9092'
+    environment:
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:29093'
+      KAFKA_LISTENERS: 'INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://kafka:29092,EXTERNAL://localhost:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'INTERNAL'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server kafka:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Kafka Connect with the JDBC sink connector (bundled in the Confluent image).
+  kafka-connect:
+    image: confluentinc/cp-kafka-connect:7.6.1
+    container_name: kafka-connect
+    ports:
+      - '127.0.0.1:8083:8083'
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres-api:
+        condition: service_healthy
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: 'kafka:29092'
+      CONNECT_REST_ADVERTISED_HOST_NAME: 'kafka-connect'
+      CONNECT_REST_PORT: 8083
+      CONNECT_GROUP_ID: 'warehouse-connect'
+      CONNECT_CONFIG_STORAGE_TOPIC: '_connect-configs'
+      CONNECT_OFFSET_STORAGE_TOPIC: '_connect-offsets'
+      CONNECT_STATUS_STORAGE_TOPIC: '_connect-status'
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_KEY_CONVERTER: 'org.apache.kafka.connect.storage.StringConverter'
+      CONNECT_VALUE_CONVERTER: 'org.apache.kafka.connect.json.JsonConverter'
+      CONNECT_PLUGIN_PATH: '/usr/share/java,/usr/share/confluent-hub-components'
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+
+  # One-shot job that registers (or updates) the Postgres sink connector.
+  kafka-connect-init:
+    image: curlimages/curl
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+      db-init-kafka:
+        condition: service_completed_successfully
+    volumes:
+      - ./Kafka/equipment-status-sink.json:/equipment-status-sink.json:ro
+    entrypoint: ["curl", "-sf", "-X", "PUT", "-H", "Content-Type: application/json",
+                 "--data", "@/equipment-status-sink.json",
+                 "http://kafka-connect:8083/connectors/equipment-status-sink/config"]
+    restart: 'no'
+
   web-api:
     build:
       context: ./Backend/TechSupportApi

@@ -1,0 +1,16 @@
+{
+  "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
+  "tasks.max": "1",
+  "topics": "EquipmentStatus_topic",
+  "connection.url": "jdbc:postgresql://postgres-api:5432/warehousesystem",
+  "connection.user": "admin",
+  "connection.password": "admin",
+  "insert.mode": "insert",
+  "table.name.format": "equipment_status_raw",
+  "quote.sql.identifiers": "never",
+  "auto.create": "false",
+  "auto.evolve": "false",
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+  "value.converter.schemas.enable": "true"
+}
