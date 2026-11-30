@@ -13,7 +13,7 @@ public class WarehouseDbContext(DbContextOptions<WarehouseDbContext> options) : 
     public DbSet<ShuttleEvent> Events => Set<ShuttleEvent>();
     public DbSet<KnowledgeDocument> KnowledgeDocuments => Set<KnowledgeDocument>();
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
-    public DbSet<CurrentShuttleStatus> CurrentShuttleStatuses => Set<CurrentShuttleStatus>();
+    public virtual DbSet<CurrentShuttleStatus> CurrentShuttleStatuses => Set<CurrentShuttleStatus>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -205,8 +205,9 @@ public class WarehouseDbContext(DbContextOptions<WarehouseDbContext> options) : 
             .HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
         chunk.HasOne(x => x.Document).WithMany(x => x.Chunks).HasForeignKey(x => x.DocumentId)
             .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_chunk_document");
+        // HNSW needs no training data; ivfflat returns no rows when the table is small or its lists are empty.
         chunk.HasIndex(x => x.Embedding).HasDatabaseName("idx_document_embedding")
-            .HasMethod("ivfflat").HasOperators("vector_cosine_ops").HasStorageParameter("lists", 100);
+            .HasMethod("hnsw").HasOperators("vector_cosine_ops");
     }
 
     private static void ConfigureCurrentStatus(ModelBuilder modelBuilder)

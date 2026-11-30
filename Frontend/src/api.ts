@@ -56,6 +56,37 @@ export interface ReportFilter {
 
 export const emptyFilter: ReportFilter = { shuttleId: '', from: '', to: '' }
 
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface ChatSource {
+  documentId: number
+  documentName: string
+  excerpt: string
+  distance: number
+}
+
+export interface ChatReply {
+  answer: string
+  sources: ChatSource[]
+  shuttles: string[]
+}
+
+export async function askChat(message: string, history: ChatMessage[]): Promise<ChatReply> {
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, history }),
+  })
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as { detail?: string; title?: string } | null
+    throw new Error(problem?.detail ?? problem?.title ?? `Chat failed (${response.status})`)
+  }
+  return response.json() as Promise<ChatReply>
+}
+
 // Date inputs give whole days, so "to" is extended to the end of that day.
 export function reportQuery({ shuttleId, from, to }: ReportFilter, extra: Record<string, string> = {}) {
   const params = new URLSearchParams(extra)

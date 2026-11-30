@@ -4,6 +4,7 @@ using Pgvector.EntityFrameworkCore;
 using TechSupportApi.Data;
 using TechSupportApi.Middleware;
 using TechSupportApi.Services;
+using TechSupportApi.Services.Ai;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,9 @@ builder.Services.AddDbContext<WarehouseDbContext>(options =>
 builder.Services.AddControllers();
 builder.Services.AddScoped<IShuttleService, ShuttleService>();
 builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IKnowledgeService, KnowledgeService>();
+builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddAi(builder.Configuration);
 builder.Services.AddExceptionHandler<DatabaseExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();

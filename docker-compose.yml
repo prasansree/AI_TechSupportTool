@@ -27,9 +27,36 @@ services:
       ASPNETCORE_HTTP_PORTS: '8080'
       ConnectionStrings__WarehouseDatabase: 'Host=postgres-api;Port=5432;Database=warehousesystem;Username=admin'
       Postgres__Password: 'admin'
+      Ai__Ollama__Endpoint: 'http://ollama:11434/v1'
     depends_on:
       postgres-api:
         condition: service_healthy
+      ollama:
+        condition: service_healthy
+
+  # Free local models. The first start downloads about 2.3 GB into ./.docker-data/ollama.
+  ollama:
+    image: ollama/ollama
+    ports:
+      - '127.0.0.1:11434:11434'
+    volumes:
+      - ./.docker-data/ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  # One-shot job that pulls the chat and embedding models; already-downloaded models are skipped.
+  ollama-init:
+    image: ollama/ollama
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: 'http://ollama:11434'
+    entrypoint: ["/bin/sh", "-c", "ollama pull llama3.2:3b && ollama pull nomic-embed-text"]
+    restart: 'no'
 
   frontend:
     build:
