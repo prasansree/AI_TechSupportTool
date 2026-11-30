@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: 'warehousesystem'
       POSTGRES_USER: 'admin'
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to your existing database password}
+      POSTGRES_PASSWORD: 'admin'
     volumes:
       - ./.docker-data/.pg-data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,16 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: '8080'
       ConnectionStrings__WarehouseDatabase: 'Host=postgres-api;Port=5432;Database=warehousesystem;Username=admin'
-      Postgres__Password: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to your existing database password}
+      Postgres__Password: 'admin'
     depends_on:
       postgres-api:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    ports:
+      - '127.0.0.1:3000:80'
+    depends_on:
+      - web-api
