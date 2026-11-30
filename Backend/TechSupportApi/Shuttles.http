@@ -10,6 +10,15 @@ GET {{baseUrl}}/api/shuttles/{{shuttleId}}
 ### Latest alarms
 GET {{baseUrl}}/api/shuttles/alarms
 
+### Alarm report (optional shuttleId, from, to, limit)
+GET {{baseUrl}}/api/reports/alarms?shuttleId={{shuttleId}}&from=2026-11-01T00:00:00&limit=100
+
+### Telemetry summary per shuttle
+GET {{baseUrl}}/api/reports/telemetry?from=2026-11-01T00:00:00
+
+### Telemetry readings for one shuttle
+GET {{baseUrl}}/api/reports/telemetry/{{shuttleId}}?limit=50
+
 ### Create (use the returned ID in shuttleId)
 POST {{baseUrl}}/api/shuttles
 Content-Type: application/json

@@ -27,6 +27,7 @@ builder.Services.AddDbContext<WarehouseDbContext>(options =>
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddControllers();
 builder.Services.AddScoped<IShuttleService, ShuttleService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddExceptionHandler<DatabaseExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();

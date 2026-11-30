@@ -9,7 +9,7 @@ public class WarehouseDbContext(DbContextOptions<WarehouseDbContext> options) : 
     public DbSet<LoadType> LoadTypes => Set<LoadType>();
     public virtual DbSet<ShuttleMaster> Shuttles => Set<ShuttleMaster>();
     public DbSet<ErrorCode> ErrorCodes => Set<ErrorCode>();
-    public DbSet<ShuttleTelemetry> Telemetry => Set<ShuttleTelemetry>();
+    public virtual DbSet<ShuttleTelemetry> Telemetry => Set<ShuttleTelemetry>();
     public DbSet<ShuttleEvent> Events => Set<ShuttleEvent>();
     public DbSet<KnowledgeDocument> KnowledgeDocuments => Set<KnowledgeDocument>();
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
