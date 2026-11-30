@@ -1,4 +1,4 @@
-# WCS Tech Support API
+# Tech Support API
 
 The .NET 9 API uses EF Core code-first mappings for the eight tables in
 [Scripts/DataCreator.sql](Scripts/DataCreator.sql), plus a keyless model for
