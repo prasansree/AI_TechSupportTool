@@ -1,0 +1,55 @@
+name: Backend
+
+on:
+  push:
+    branches: [main, Dev]
+    paths:
+      - 'Backend/**'
+      - 'IntegrationTests/Backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'Backend/**'
+      - 'IntegrationTests/Backend/**'
+      - '.github/workflows/backend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        run: |
+          dotnet restore Backend/TechSupportApi.Tests/TechSupportApi.Tests.csproj
+          dotnet restore IntegrationTests/Backend/TechSupportApi.IntegrationTests.csproj
+
+      - name: Build
+        run: |
+          dotnet build Backend/TechSupportApi.Tests/TechSupportApi.Tests.csproj --no-restore -c Release
+          dotnet build IntegrationTests/Backend/TechSupportApi.IntegrationTests.csproj --no-restore -c Release
+
+      - name: Unit tests
+        run: dotnet test Backend/TechSupportApi.Tests/TechSupportApi.Tests.csproj --no-build -c Release
+
+      # Testcontainers starts a pgvector/pgvector:pg17 container; Docker is available on ubuntu-latest.
+      - name: Integration tests
+        run: dotnet test IntegrationTests/Backend/TechSupportApi.IntegrationTests.csproj --no-build -c Release
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -t techsupportapi:ci Backend/TechSupportApi
