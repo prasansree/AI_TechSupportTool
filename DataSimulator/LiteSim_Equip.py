@@ -5,14 +5,49 @@ import random
 import logging
 import csv
 import os
+from kafka import KafkaProducer
 from datetime import datetime, timedelta
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Kafka Connect's JDBC sink needs the schema inside every JSON message
+# (value.converter.schemas.enable=true), so each field is declared with its Connect type.
+MESSAGE_SCHEMA = [
+    ("ShuttleID", "string"), ("LocationID", "string"), ("TemperatureC", "double"),
+    ("MotorStatus", "string"), ("AlarmStatus", "string"), ("BatteryLevel", "int32"),
+    ("BatteryHealth", "int32"), ("LoadWeightKG", "double"), ("LoadType", "string"),
+    ("ShuttleSpeed", "double"), ("ShuttleDirection", "string"), ("MotorTemperatureC", "double"),
+    ("DoorStatus", "string"), ("EmergencyStopActivated", "string"), ("LastMaintenanceDate", "string"),
+    ("LastPositionUpdate", "string"), ("CommunicationStatus", "string"),
+    ("CommunicationSignalStrength", "int32"), ("FirmwareVersion", "string"), ("OperatingMode", "string"),
+    ("HoursSinceLastMaintenance", "int32"), ("TotalOperationalHours", "int32"),
+    ("TemperatureWarningLevel", "int32"), ("ShuttleStatus", "string"),
+    ("ErrorCode", "string"), ("ErrorDescription", "string"),
+]
+_CONVERTERS = {"string": str, "double": float, "int32": int}
+
+
+def to_connect_envelope(message):
+    """Wrap a flat message in the {schema, payload} envelope expected by Kafka Connect."""
+    payload = {}
+    for name, field_type in MESSAGE_SCHEMA:
+        value = message.get(name)
+        payload[name] = None if value is None else _CONVERTERS[field_type](value)
+    return {
+        "schema": {
+            "type": "struct",
+            "name": "EquipmentStatus",
+            "optional": False,
+            "fields": [{"type": t, "optional": True, "field": n} for n, t in MESSAGE_SCHEMA],
+        },
+        "payload": payload,
+    }
+
+
 class OrderSimulator:
-    def __init__(self, kafka_broker='localhost:9092', topic='EquipmentStatus_topic', csv_file='equipment_status.csv'):
-        self.kafka_broker = kafka_broker
+    def __init__(self, kafka_broker=None, topic='EquipmentStatus_topic', csv_file='equipment_status.csv'):
+        self.kafka_broker = kafka_broker or os.getenv('KAFKA_BROKER', 'localhost:9092')
         self.topic = topic
         self.csv_file = csv_file
         self.producer = None
@@ -26,7 +61,31 @@ class OrderSimulator:
             "ShuttleStatus", "ErrorCode", "ErrorDescription"
         ]
         self.init_csv()
+        self.init_kafka()
 
+    def init_kafka(self):
+        """Create the Kafka producer; the simulator keeps writing the CSV if Kafka is unreachable"""
+        try:
+            self.producer = KafkaProducer(
+                bootstrap_servers=self.kafka_broker,
+                key_serializer=lambda k: k.encode('utf-8'),
+                value_serializer=lambda v: json.dumps(v).encode('utf-8'),
+                acks='all',
+                retries=3,
+            )
+            logger.info(f"Connected to Kafka broker {self.kafka_broker}, topic {self.topic}")
+        except Exception as e:
+            self.producer = None
+            logger.error(f"Kafka unavailable at {self.kafka_broker}; messages will only go to CSV: {e}")
+
+    def send_to_kafka(self, message):
+        """Publish the message to Kafka, keyed by shuttle so each shuttle stays ordered"""
+        if self.producer is None:
+            return
+        try:
+            self.producer.send(self.topic, key=message["ShuttleID"], value=to_connect_envelope(message))
+        except Exception as e:
+            logger.error(f"Failed to send message to Kafka: {e}")
 
     def init_csv(self):
         """Initialize CSV file with headers if it doesn't exist"""
@@ -191,12 +250,17 @@ class OrderSimulator:
                 message = self.generate_Equipment(LastMaintenanceStartDate_range, LastMaintenanceEndDate_range)
                 # Write to CSV before sending to Kafka
                 self.write_to_csv(message)
+                self.send_to_kafka(message)
                 logger.info(f"Sent equipment status: {message}")
                 time.sleep(interval)
         except KeyboardInterrupt:
             logger.info("Simulator stopped by user")
         except Exception as e:
             logger.error(f"Error in simulation: {e}")
+        finally:
+            if self.producer is not None:
+                self.producer.flush()
+                self.producer.close()
 
 
 if __name__ == '__main__':

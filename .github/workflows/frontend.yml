@@ -1,0 +1,62 @@
+name: Frontend
+
+on:
+  push:
+    branches: [main, Dev]
+    paths:
+      - 'Frontend/**'
+      - 'IntegrationTests/Frontend/**'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    paths:
+      - 'Frontend/**'
+      - 'IntegrationTests/Frontend/**'
+      - '.github/workflows/frontend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            Frontend/package-lock.json
+            IntegrationTests/Frontend/package-lock.json
+
+      - name: Install app dependencies
+        working-directory: Frontend
+        run: npm ci
+
+      - name: Lint
+        working-directory: Frontend
+        run: npm run lint
+
+      - name: Build
+        working-directory: Frontend
+        run: npm run build
+
+      - name: Install integration test dependencies
+        working-directory: IntegrationTests/Frontend
+        run: npm ci
+
+      - name: Integration tests
+        working-directory: IntegrationTests/Frontend
+        run: npm test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build frontend image
+        run: docker build -t techsupport-frontend:ci Frontend
