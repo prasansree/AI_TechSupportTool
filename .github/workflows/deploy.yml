@@ -1,0 +1,46 @@
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Backend/TechSupportApi/**'
+      - 'Frontend/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-techsupport
+  ACR_NAME: ${{ vars.ACR_NAME }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Needs a federated credential (OIDC) on an Entra app registration; see README "Deploy to Azure".
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build images in ACR
+        run: |
+          az acr build -r "$ACR_NAME" -t "api:${GITHUB_SHA}" Backend/TechSupportApi
+          az acr build -r "$ACR_NAME" -t "web:${GITHUB_SHA}" Frontend
+
+      - name: Update container apps
+        run: |
+          az extension add --name containerapp --upgrade -o none
+          az containerapp update -g "$RESOURCE_GROUP" -n web-api --image "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}" -o none
+          az containerapp update -g "$RESOURCE_GROUP" -n web --image "$ACR_NAME.azurecr.io/web:${GITHUB_SHA}" -o none
