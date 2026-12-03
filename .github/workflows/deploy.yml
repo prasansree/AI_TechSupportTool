@@ -1,4 +1,4 @@
-name: Deploy to Azure
+name: Build and push images to ACR
 
 on:
   push:
@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -18,29 +17,34 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RESOURCE_GROUP: rg-techsupport
-  ACR_NAME: ${{ vars.ACR_NAME }}
+  REGISTRY: ${{ vars.ACR_NAME }}.azurecr.io
 
 jobs:
-  deploy:
+  build-push:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # Needs a federated credential (OIDC) on an Entra app registration; see README "Deploy to Azure".
-      - uses: azure/login@v2
+      # Uses the ACR admin user (enabled on the registry); no Entra app registration needed.
+      - uses: docker/login-action@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-      - name: Build images in ACR
-        run: |
-          az acr build -r "$ACR_NAME" -t "api:${GITHUB_SHA}" Backend/TechSupportApi
-          az acr build -r "$ACR_NAME" -t "web:${GITHUB_SHA}" Frontend
+      - uses: docker/build-push-action@v6
+        with:
+          context: Backend/TechSupportApi
+          push: true
+          tags: ${{ env.REGISTRY }}/api:${{ github.sha }}
 
-      - name: Update container apps
+      - uses: docker/build-push-action@v6
+        with:
+          context: Frontend
+          push: true
+          tags: ${{ env.REGISTRY }}/web:${{ github.sha }}
+
+      - name: Show image tags
         run: |
-          az extension add --name containerapp --upgrade -o none
-          az containerapp update -g "$RESOURCE_GROUP" -n web-api --image "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}" -o none
-          az containerapp update -g "$RESOURCE_GROUP" -n web --image "$ACR_NAME.azurecr.io/web:${GITHUB_SHA}" -o none
+          echo "api: $REGISTRY/api:${GITHUB_SHA}"
+          echo "web: $REGISTRY/web:${GITHUB_SHA}"
