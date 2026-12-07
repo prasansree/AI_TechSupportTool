@@ -113,14 +113,23 @@ services:
       ConnectionStrings__WarehouseDatabase: 'Host=postgres-api;Port=5432;Database=warehousesystem;Username=admin'
       Postgres__Password: 'admin'
       Ai__Ollama__Endpoint: 'http://ollama:11434/v1'
+      # Set these in a git-ignored .env file. Set AI_PROVIDER=Ollama (with the ollama profile) to use Ollama.
+      Ai__Provider: '${AI_PROVIDER:-AzureFoundry}'
+      Ai__AzureFoundry__Endpoint: '${AZURE_FOUNDRY_ENDPOINT:-https://prsu9165-2325-resource.services.ai.azure.com/openai/v1}'
+      Ai__AzureFoundry__ApiKey: '${AZURE_FOUNDRY_API_KEY:-}'
+      Ai__AzureFoundry__ChatDeployment: '${AZURE_FOUNDRY_CHAT_DEPLOYMENT:-Phi-4-mini-instruct}'
+      Ai__AzureFoundry__EmbeddingDeployment: '${AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}'
     depends_on:
       postgres-api:
         condition: service_healthy
       ollama:
         condition: service_healthy
+        required: false
 
-  # Free local models. The first start downloads about 2.3 GB into ./.docker-data/ollama.
+  # Free local models, started only with the "ollama" profile (COMPOSE_PROFILES=ollama).
+  # The first start downloads about 2.3 GB into ./.docker-data/ollama.
   ollama:
+    profiles: ['ollama']
     image: ollama/ollama
     ports:
       - '127.0.0.1:11434:11434'
@@ -134,6 +143,7 @@ services:
 
   # One-shot job that pulls the chat and embedding models; already-downloaded models are skipped.
   ollama-init:
+    profiles: ['ollama']
     image: ollama/ollama
     depends_on:
       ollama:
@@ -149,5 +159,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - '127.0.0.1:3000:80'
+    environment:
+      BACKEND_URL: 'http://web-api:8080'
     depends_on:
       - web-api

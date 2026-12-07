@@ -85,6 +85,26 @@ public class ReportTests
     }
 
     [Fact]
+    public async Task DashboardUsesLatestReadingPerShuttleAndClassifiesRisk()
+    {
+        var service = CreateService();
+
+        var dashboard = await service.GetDashboardAsync(CancellationToken.None);
+
+        Assert.Equal(2, dashboard.ShuttleCount);
+        Assert.Equal(new[] { "SHUTTLE-001", "SHUTTLE-002" }, dashboard.Shuttles.Select(x => x.ShuttleCode));
+        // SHUTTLE-001 latest reading is #3 (blank alarm, 70% battery); SHUTTLE-002 only has a "JAM" alarm.
+        Assert.Equal("None", dashboard.Shuttles[0].AlarmStatus);
+        Assert.Equal("Low", dashboard.Shuttles[0].Risk);
+        Assert.Equal("Medium", dashboard.Shuttles[1].Risk);
+        Assert.Equal(1, dashboard.LowRiskCount);
+        Assert.Equal(1, dashboard.MediumRiskCount);
+        Assert.Equal(0, dashboard.HighRiskCount);
+        Assert.Equal(1, dashboard.ActiveAlarmCount);
+        Assert.Equal(65d, dashboard.AverageBatteryLevel);
+    }
+
+    [Fact]
     public async Task TelemetryReadingsAreNewestFirstForOneShuttle()
     {
         var service = CreateService();

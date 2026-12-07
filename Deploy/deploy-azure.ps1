@@ -2,7 +2,7 @@
 .SYNOPSIS
   Deploys the frontend, backend API and PostgreSQL (pgvector) to Azure.
   Resources: Container Registry, PostgreSQL Flexible Server, Container Apps (web + web-api),
-  and optionally Azure OpenAI (chat + embeddings).
+  and the AI provider: Azure AI Foundry (default, existing resource) or Azure OpenAI (created by the script).
 
 .EXAMPLE
   ./Deploy/deploy-azure.ps1 -PgPassword (Read-Host -AsSecureString "DB admin password")
@@ -18,6 +18,13 @@ param(
     [string] $DatabaseName = 'warehousesystem',
     # Makes globally unique names (registry, server, OpenAI) repeatable. Defaults to part of the subscription id.
     [string] $Suffix,
+    [ValidateSet('AzureFoundry', 'AzureOpenAI', 'Ollama')] [string] $AiProvider = 'AzureFoundry',
+    # AzureFoundry: existing Foundry resource. Without an API key the app uses its managed identity.
+    [string] $FoundryEndpoint = 'https://prsu9165-2325-resource.services.ai.azure.com/openai/v1',
+    [string] $FoundryChatDeployment = 'Phi-4-mini-instruct',
+    [string] $FoundryEmbeddingDeployment = 'text-embedding-3-small',
+    [securestring] $FoundryApiKey,
+    # AzureOpenAI only: creates the resource and model deployments.
     [bool] $DeployOpenAI = $true,
     [string] $ChatModel = 'gpt-4o-mini',
     [string] $ChatModelVersion = '2024-07-18',
@@ -102,7 +109,20 @@ Az acr build -r $acrName -t "web:$ImageTag" (Join-Path $root 'Frontend')
 
 $aiVars = @('Ai__Provider=Ollama')
 $aiSecrets = @()
-if ($DeployOpenAI) {
+if ($AiProvider -eq 'AzureFoundry') {
+    $aiVars = @(
+        'Ai__Provider=AzureFoundry',
+        "Ai__AzureFoundry__Endpoint=$FoundryEndpoint",
+        "Ai__AzureFoundry__ChatDeployment=$FoundryChatDeployment",
+        "Ai__AzureFoundry__EmbeddingDeployment=$FoundryEmbeddingDeployment"
+    )
+    if ($FoundryApiKey) {
+        $foundryKey = [System.Net.NetworkCredential]::new('', $FoundryApiKey).Password
+        $aiSecrets = @("foundrykey=$foundryKey")
+        $aiVars += 'Ai__AzureFoundry__ApiKey=secretref:foundrykey'
+    }
+}
+elseif ($AiProvider -eq 'AzureOpenAI' -and $DeployOpenAI) {
     Write-Host "== Azure OpenAI"
     if (-not (Az cognitiveservices account list -g $ResourceGroup --query "[?name=='$aoaiName'].name" -o tsv)) {
         Az cognitiveservices account create -g $ResourceGroup -n $aoaiName -l $Location `
@@ -128,7 +148,7 @@ if ($DeployOpenAI) {
     )
 }
 else {
-    Write-Warning 'Azure OpenAI skipped: the chat assistant will not work (Ollama is not deployed).'
+    Write-Warning 'No Azure AI provider deployed: the chat assistant will not work (Ollama is not deployed).'
 }
 
 Write-Host "== Container Apps environment"
@@ -161,6 +181,12 @@ Publish-App 'web-api' `
     -UpdateArgs (@('--image', $apiImage, '--set-env-vars') + $apiEnv)
 # Secrets are set separately so re-runs also pick up a changed DB password or OpenAI key.
 Az containerapp secret set -g $ResourceGroup -n web-api --secrets "pgpass=$plainPassword" @aiSecrets -o none
+
+if ($AiProvider -eq 'AzureFoundry' -and -not $FoundryApiKey) {
+    $principalId = Az containerapp identity assign -g $ResourceGroup -n web-api --system-assigned --query principalId -o tsv
+    Write-Warning ("No -FoundryApiKey given: web-api uses its managed identity. Grant it the 'Azure AI User' role on the " +
+        "Foundry resource, e.g. az role assignment create --assignee $principalId --role 'Azure AI User' --scope <foundry-resource-id>")
+}
 
 Write-Host "== Frontend (public)"
 $webImage = "$acrServer/web:$ImageTag"

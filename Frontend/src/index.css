@@ -216,3 +216,79 @@ section h2 {
   opacity: 0.5;
   cursor: default;
 }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.kpi {
+  padding: 14px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #e5e7ec;
+  border-radius: 8px;
+}
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: #5b6270;
+}
+
+.kpi.high .kpi-value { color: #9b1c1c; }
+.kpi.medium .kpi-value { color: #b45309; }
+.kpi.low .kpi-value { color: #17612c; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  padding: 4px 16px 12px;
+  background: #fff;
+  border: 1px solid #e5e7ec;
+  border-radius: 8px;
+}
+
+.card h2 {
+  margin: 12px 0 8px;
+  font-size: 16px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.bar-track {
+  height: 14px;
+  background: #eceef3;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: #4e79a7;
+}
+
+.bar-fill.danger {
+  background: #e15759;
+}
+
+.bar-value {
+  text-align: right;
+}

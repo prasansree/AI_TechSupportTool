@@ -41,8 +41,9 @@ public sealed class ChatService(
             options.RetrievedChunks, candidates.Count, excerpts.Length, options.MaxDistance,
             candidates.Select(x => x.Distance).DefaultIfEmpty(double.NaN).Min());
 
-        var conversation = new ChatHistory(
-            $"{ChatPrompt.Instructions}\n\n{ChatPrompt.BuildContext(fleet, alarms, focused, excerpts)}");
+        // Phi-class models often ignore long system messages, so the context is repeated in the final user turn.
+        var context = ChatPrompt.BuildContext(fleet, alarms, focused, excerpts);
+        var conversation = new ChatHistory($"{ChatPrompt.Instructions}\n\n{context}");
         foreach (var message in history)
         {
             if (message.Role == "user")
@@ -54,7 +55,8 @@ public sealed class ChatService(
                 conversation.AddAssistantMessage(message.Content);
             }
         }
-        conversation.AddUserMessage(request.Message);
+        conversation.AddUserMessage(
+            $"{ChatPrompt.Instructions}\n\n{context}\n\nQUESTION: {request.Message}");
 
         var reply = await chat.GetChatMessageContentAsync(
             conversation, new OpenAIPromptExecutionSettings { Temperature = 0.2 }, cancellationToken: cancellationToken);
