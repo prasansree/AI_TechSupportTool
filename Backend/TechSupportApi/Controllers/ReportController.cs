@@ -19,6 +19,12 @@ public sealed class ReportController(IReportService service) : ControllerBase
         InvalidRange(from, to) ??
         Ok(await service.GetAlarmReportAsync(shuttleId, from, to, limit, cancellationToken));
 
+    [HttpGet("dashboard")]
+    [EndpointSummary("Fleet KPIs based on each shuttle's latest reading")]
+    [ProducesResponseType<DashboardDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<DashboardDto>> GetDashboard(CancellationToken cancellationToken) =>
+        Ok(await service.GetDashboardAsync(cancellationToken));
+
     [HttpGet("telemetry")]
     [EndpointSummary("Per-shuttle telemetry summary")]
     [ProducesResponseType<IReadOnlyList<TelemetrySummaryDto>>(StatusCodes.Status200OK)]

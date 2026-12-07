@@ -7,6 +7,75 @@ namespace TechSupportApi.Services;
 
 public sealed class ReportService(WarehouseDbContext db) : IReportService
 {
+    private const int CriticalBattery = 20;
+    private const int LowBattery = 30;
+    private const int WeakSignal = 40;
+
+    public async Task<DashboardDto> GetDashboardAsync(CancellationToken cancellationToken)
+    {
+        var telemetry = db.Telemetry.AsNoTracking();
+        var latest = await telemetry
+            .Where(t => t.TelemetryId == telemetry
+                .Where(x => x.ShuttleId == t.ShuttleId)
+                .OrderByDescending(x => x.LastPositionUpdate)
+                .ThenByDescending(x => x.TelemetryId)
+                .Select(x => x.TelemetryId)
+                .First())
+            .Select(t => new
+            {
+                t.ShuttleId, t.Shuttle.ShuttleCode, t.Shuttle.BatteryHealth, t.ShuttleStatus, t.AlarmStatus,
+                t.BatteryLevel, t.MotorTemperatureC, t.TemperatureWarningLevel, t.EmergencyStopActivated,
+                t.CommunicationSignalStrength, t.LastPositionUpdate
+            })
+            .ToListAsync(cancellationToken);
+
+        var shuttles = latest
+            .OrderBy(t => t.ShuttleCode)
+            .Select(t =>
+            {
+                var alarm = string.IsNullOrWhiteSpace(t.AlarmStatus) ? "None" : t.AlarmStatus.Trim();
+                var risk = ClassifyRisk(
+                    alarm, t.ShuttleStatus, t.BatteryLevel, t.EmergencyStopActivated == true,
+                    t.CommunicationSignalStrength, t.MotorTemperatureC, t.TemperatureWarningLevel);
+                return new DashboardShuttleDto(
+                    t.ShuttleId, t.ShuttleCode, t.ShuttleStatus, alarm, t.BatteryLevel, t.MotorTemperatureC,
+                    t.CommunicationSignalStrength, t.BatteryHealth, risk, t.LastPositionUpdate);
+            })
+            .ToArray();
+
+        var batteries = shuttles.Where(s => s.BatteryLevel is not null).ToArray();
+        return new DashboardDto(
+            shuttles.Length,
+            shuttles.Count(s => s.Risk == "High"),
+            shuttles.Count(s => s.Risk == "Medium"),
+            shuttles.Count(s => s.Risk == "Low"),
+            shuttles.Count(s => !s.AlarmStatus.Equals("None", StringComparison.OrdinalIgnoreCase)),
+            batteries.Length == 0 ? null : batteries.Average(s => s.BatteryLevel!.Value),
+            CriticalBattery,
+            shuttles);
+    }
+
+    private static string ClassifyRisk(
+        string alarm, string? status, int? battery, bool emergencyStop, int? signal,
+        decimal? motorTemperature, decimal? temperatureWarning)
+    {
+        if (emergencyStop ||
+            alarm.Equals("Critical", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "Error", StringComparison.OrdinalIgnoreCase) ||
+            battery <= CriticalBattery)
+        {
+            return "High";
+        }
+        if (!alarm.Equals("None", StringComparison.OrdinalIgnoreCase) ||
+            battery <= LowBattery ||
+            signal < WeakSignal ||
+            (motorTemperature is not null && temperatureWarning is not null && motorTemperature >= temperatureWarning))
+        {
+            return "Medium";
+        }
+        return "Low";
+    }
+
     public async Task<IReadOnlyList<AlarmReportItemDto>> GetAlarmReportAsync(
         long? shuttleId, DateTime? from, DateTime? to, int limit, CancellationToken cancellationToken) =>
         await Filter(db.Telemetry.AsNoTracking(), shuttleId, from, to)

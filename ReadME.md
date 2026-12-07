@@ -129,8 +129,16 @@ pgvector cosine search.
 | POST | `/api/knowledge` | Add a document (`documentName`, `content`); it is chunked, embedded and stored |
 | DELETE | `/api/knowledge/{id}` | Delete a document and its chunks |
 
-`docker compose up -d --build` also starts a free local **Ollama** server and a
-one-shot `ollama-init` job that pulls `llama3.2:3b` (chat) and `nomic-embed-text`
+`docker compose up -d --build` starts the stack against **Azure AI Foundry** when `.env`
+(git-ignored; copy `.env.example`) sets `AI_PROVIDER=AzureFoundry` and
+`AZURE_FOUNDRY_API_KEY`. The endpoint and the `Phi-4-mini-instruct` / `text-embedding-3-small`
+deployments default in `docker-compose.yml` and can be overridden with `AZURE_FOUNDRY_ENDPOINT`,
+`AZURE_FOUNDRY_CHAT_DEPLOYMENT` and `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`. With no API key the
+app falls back to `DefaultAzureCredential` (managed identity in Azure).
+
+For a free local **Ollama** server instead, remove `AI_PROVIDER` from `.env` and run
+`docker compose --profile ollama up -d --build`. The one-shot `ollama-init` job pulls
+`llama3.2:3b` (chat) and `nomic-embed-text`
 (embeddings), about 2.3 GB on the first run, stored in `.docker-data/ollama`.
 Chat returns 503 until the pull finishes (`docker compose logs -f ollama-init`).
 Ollama is reached through its OpenAI-compatible `/v1` endpoint.

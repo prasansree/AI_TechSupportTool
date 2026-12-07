@@ -64,7 +64,9 @@ INSERT INTO error_codes
 VALUES
 ('E102', 'Motor Overheat', 'Critical'),
 ('E215', 'Communication Failure', 'Critical'),
-('E405', 'Door Malfunction', 'Critical')
+('E301', 'Battery Critical', 'Critical'),
+('E405', 'Door Malfunction', 'Critical'),
+('E500', 'System Shutdown', 'Critical')
 ON CONFLICT (error_code) DO NOTHING;
 
 -- =========================================================

@@ -1,9 +1,13 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
+using Azure.Identity;
 using Microsoft.SemanticKernel;
 using OpenAI;
 
 // Semantic Kernel's embedding generator registrations are still marked experimental.
 #pragma warning disable SKEXP0010
+// The OpenAIClient constructor that accepts a bearer token policy is still marked experimental.
+#pragma warning disable OPENAI001
 
 namespace TechSupportApi.Services.Ai;
 
@@ -47,6 +51,30 @@ public static class AiServiceCollectionExtensions
                 services.AddAzureOpenAIEmbeddingGenerator(
                     azure.EmbeddingDeployment, azure.Endpoint, azure.ApiKey,
                     dimensions: AiOptions.EmbeddingDimensions);
+                break;
+
+            case AiProvider.AzureFoundry:
+                var foundry = options.AzureFoundry;
+                if (string.IsNullOrWhiteSpace(foundry.Endpoint) ||
+                    string.IsNullOrWhiteSpace(foundry.ChatDeployment) ||
+                    string.IsNullOrWhiteSpace(foundry.EmbeddingDeployment))
+                {
+                    throw new InvalidOperationException(
+                        "Ai:AzureFoundry requires Endpoint, ChatDeployment and EmbeddingDeployment.");
+                }
+                var foundryClientOptions = new OpenAIClientOptions
+                {
+                    Endpoint = new Uri(foundry.Endpoint),
+                    NetworkTimeout = TimeSpan.FromMinutes(5)
+                };
+                var foundryClient = string.IsNullOrWhiteSpace(foundry.ApiKey)
+                    ? new OpenAIClient(
+                        new BearerTokenPolicy(new DefaultAzureCredential(), foundry.TokenScope),
+                        foundryClientOptions)
+                    : new OpenAIClient(new ApiKeyCredential(foundry.ApiKey), foundryClientOptions);
+                services.AddOpenAIChatCompletion(foundry.ChatDeployment, foundryClient);
+                services.AddOpenAIEmbeddingGenerator(
+                    foundry.EmbeddingDeployment, foundryClient, dimensions: AiOptions.EmbeddingDimensions);
                 break;
 
             default:

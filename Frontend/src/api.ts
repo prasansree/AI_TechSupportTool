@@ -48,6 +48,30 @@ export interface TelemetryReading {
   lastPositionUpdate: string
 }
 
+export interface DashboardShuttle {
+  shuttleId: number
+  shuttleCode: string
+  shuttleStatus: string | null
+  alarmStatus: string
+  batteryLevel: number | null
+  motorTemperatureC: number | null
+  signalStrength: number | null
+  batteryHealth: number | null
+  risk: 'High' | 'Medium' | 'Low'
+  lastReadingAt: string
+}
+
+export interface Dashboard {
+  shuttleCount: number
+  highRiskCount: number
+  mediumRiskCount: number
+  lowRiskCount: number
+  activeAlarmCount: number
+  averageBatteryLevel: number | null
+  criticalBatteryThreshold: number
+  shuttles: DashboardShuttle[]
+}
+
 export interface ReportFilter {
   shuttleId: string
   from: string
